@@ -1,119 +1,177 @@
-{% extends "base.html" %}
-{% block title %}SimLab {% endblock %}
-{% block head %}
-<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-<script src="/static/script.js"></script>
-{% endblock %}
-{% block body %}
-<button id="ai-panel-toggle" type="button" aria-label="Open AI helper">🤖 AI Helper</button>
+{% macro icon(name) %}<svg class="icon" aria-hidden="true"><use href="#i-{{ name }}"/></svg>{% endmacro -%}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <title>SimLab, an 8085 and 8051 simulator</title>
+  <meta name="description" content="Write 8085 and 8051 assembly in the browser, step forwards and backwards, and watch every register, flag and memory cell.">
+  <meta property="og:title" content="SimLab">
+  <meta property="og:description" content="An 8085 and 8051 trainer kit in your browser">
+  <meta name="theme-color" content="#0f0f10">
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="/static/app.css">
+  <script type="module" src="/static/app.js"></script>
+  <script>
+    window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+    window.si = window.si || function () { (window.siq = window.siq || []).push(arguments); };
+  </script>
+  <script defer src="/_vercel/insights/script.js"></script>
+  <script defer src="/_vercel/speed-insights/script.js"></script>
+</head>
+<body data-device="{{ device }}" data-server-key="{{ 'yes' if has_server_key else '' }}">
+<svg hidden>
+  <defs>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4v16l13-8z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="i-step" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+    <symbol id="i-over" viewBox="0 0 24 24"><path d="M4 14a8 8 0 0 1 15-3M20 5v6h-6"/><circle cx="12" cy="18" r="1.5"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.5-5.8L4 8.5M4 4v4.5h4.5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></symbol>
+    <symbol id="i-chip" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M10 7V3.5M14 7V3.5M10 20.5V17M14 20.5V17M7 10H3.5M7 14H3.5M20.5 10H17M20.5 14H17"/></symbol>
+    <symbol id="i-tools" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5M12 16v.5"/></symbol>
+  </defs>
+</svg>
+<a class="skip" href="#code">Skip to the program</a>
 
-<div id="ai-panel">
-    <div style="padding: 12px; border-bottom: 1px solid rgba(255,255,255,0.1); display: flex; justify-content: space-between; align-items: center;">
-        <div style="font-weight: 600; color: #fff; font-size: 13px;">🤖 {{ device_name }} AI Assistant (Groq)</div>
-        <button id="ai-panel-close" style="background: none; border: none; color: rgba(255,255,255,0.6); cursor: pointer; font-size: 18px;">✕</button>
-    </div>
-    
-    {% if not has_server_key %}
-    <!-- API Key Input -->
-    <div style="padding: 10px; border-bottom: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.02);">
-        <div style="font-size: 10px; color: rgba(255,255,255,0.5); margin-bottom: 4px;">Groq API Key (free)</div>
-        <input id="ai-api-key" type="password" placeholder="Or set GROQ_API_KEY env" style="width: 100%; padding: 6px; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); border-radius: 4px; color: white; font-size: 11px; box-sizing: border-box;" />
-        <div style="font-size: 9px; color: #0A84FF; margin-top: 4px; cursor: pointer;" id="ai-key-help">Get free key →</div>
-    </div>
-    {% endif %}
-    
-    <!-- AI Tool Buttons -->
-    <div style="padding: 10px; border-bottom: 1px solid rgba(255,255,255,0.1); display: flex; flex-direction: column; gap: 6px;">
-        <button id="ai-explain-btn" style="padding: 8px 12px; background: rgba(10,132,255,0.2); border: 1px solid #0A84FF; color: #0A84FF; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600;">Explain Code</button>
-        <button id="ai-tutor-btn" style="padding: 8px 12px; background: rgba(10,132,255,0.2); border: 1px solid #0A84FF; color: #0A84FF; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600;">Step-by-Step</button>
-    </div>
+<header class="top">
+  <h1>SimLab</h1>
+  <div class="segmented" role="group" aria-label="Chip">
+    <button type="button" data-chip="8085">8085</button>
+    <button type="button" data-chip="8051">8051</button>
+  </div>
+  <div class="menus">
+    <button type="button" class="quiet" popovertarget="programs"><span class="wide-only">Lab programs</span><span class="phone-only">Programs</span> {{ icon('down') }}</button>
+    <button type="button" class="quiet" popovertarget="file">File {{ icon('down') }}</button>
+    <button type="button" class="quiet" id="share">Share</button>
+  </div>
+  <div class="controls" role="toolbar" aria-label="Run controls">
+    <label class="speed"><span>Speed</span>
+      <select id="speed">
+        <option value="2">2 steps a second</option>
+        <option value="10">10 steps a second</option>
+        <option value="100">100 steps a second</option>
+        <option value="real" selected>Real speed</option>
+        <option value="max">Full speed</option>
+      </select>
+    </label>
+    <button type="button" class="button icon-only" id="reset" title="Reset the chip" aria-label="Reset the chip">{{ icon('reset') }}</button>
+    <button type="button" class="button" id="back" title="Undo the last instruction (F7)">{{ icon('back') }}<span>Back</span></button>
+    <button type="button" class="button" id="step" title="Run one instruction (F10)">{{ icon('step') }}<span>Step</span></button>
+    <button type="button" class="button" id="over" title="Run a whole CALL in one go (F9)">{{ icon('over') }}<span>Over</span></button>
+    <button type="button" class="button primary" id="run" title="Run or pause (F8)">{{ icon('play') }}<span>Run</span></button>
+  </div>
+</header>
 
-    <!-- AI Chat Area -->
-    <div id="ai-chat-messages" style="flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px;">
-        <div style="padding: 8px; background: rgba(10,132,255,0.1); border-radius: 6px; color: rgba(255,255,255,0.8); font-size: 11px; border-left: 2px solid #0A84FF;">
-            <strong>Free AI Learning!</strong> Uses <a href="https://console.groq.com" target="_blank" style="color: #0A84FF; text-decoration: underline;">Groq API</a>
-            <ul style="margin: 6px 0 0 0; padding-left: 14px; font-size: 10px;">
-                <li>Explain {{ device_name }} code</li>
-                <li>Step-by-step guidance</li>
-                <li>Answer questions</li>
-            </ul>
-        </div>
-    </div>
-
-    <!-- AI Input -->
-    <div style="padding: 10px; border-top: 1px solid rgba(255,255,255,0.1); display: flex; gap: 6px;">
-        <input id="ai-input" type="text" placeholder="Ask..." style="flex: 1; min-width: 0; padding: 8px; box-sizing: border-box; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 4px; color: white; font-size: 12px;" />
-        <button id="ai-send-btn" style="flex-shrink: 0; padding: 8px 12px; background: #0A84FF; border: none; border-radius: 4px; color: white; cursor: pointer; font-weight: 600; font-size: 12px;">Send</button>
-    </div>
+<div popover id="programs" class="menu wide"></div>
+<div popover id="file" class="menu">
+  <button type="button" data-file="new">New program</button>
+  <button type="button" data-file="open">Open a file</button>
+  <button type="button" data-file="asm">Download as .asm</button>
+  <button type="button" data-file="share" class="phone-only">Share a link</button>
+  <button type="button" data-file="hex">Download as Intel HEX</button>
+  <input type="file" id="open-file" accept=".asm,.a51,.a85,.s,.txt,text/plain" hidden>
 </div>
 
-<div class="main layout-modern">
-    <!-- Left Column: Code & Controls -->
-    <div class="layout-col layout-col-editor">
-        <div class="panel-header">Code Editor</div>
-        <div class="controls-container">
-            <div class="button-head">
-                <button type="button" class="btn btn-primary btn-sm" id="assemble">Assemble</button>
-                <button type="button" class="btn btn-success btn-sm" id="run">Run</button>
-                <button type="button" class="btn btn-secondary btn-sm" id="step">Step</button>
-                <button type="button" class="btn btn-danger btn-sm" id="reset">Reset</button>
-            </div>
-            <div class="form-group code-container">
-                <textarea class="editor-gutter" id="track" readonly aria-label="Code line status"></textarea>
-                <textarea class="code-box bg-dark text-white border-secondary" id="code" autocomplete="new-password"
-                    placeholder="code here"></textarea>
-            </div>
-        </div>
-        <div class="assembler-container text-white" id="assembler-container">
-            {% include "render_assembler.html" %}
-        </div>
+<main>
+  <section class="left" aria-label="Program">
+    <div class="editor" id="editor">
+      <div class="gutter" id="gutter"></div>
+      <div class="source">
+        <pre id="paint" aria-hidden="true"></pre>
+        <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="Assembly program" aria-describedby="status"></textarea>
+      </div>
+    </div>
+    <ul class="problems" id="problems" hidden></ul>
+    <div class="explain" id="explain" aria-live="polite"><p id="ran" hidden></p><p id="next"></p></div>
+    <button type="button" class="mini" id="mini" aria-label="Registers and flags. Open the Chip view"></button>
+    <div class="status"><span id="status" role="status"></span><span id="counts"></span></div>
+    <aside class="guide" id="guide" aria-label="Walkthrough and tips"></aside>
+  </section>
+
+  <section class="right" aria-label="Chip">
+    <div class="display" id="display">
+      <div><div class="digits" data-digits="4"></div><p>Address</p></div>
+      <div><div class="digits" data-digits="2"></div><p>Data</p></div>
     </div>
 
-    <!-- Middle Column: Memory -->
-    <div class="layout-col layout-col-memory">
-        <div class="panel-header">Memory & Storage</div>
-        <div class="memory-edit-container">
-            <input class="memory-edit bg-dark text-white border-secondary" placeholder="edit addr(eg.0800H=12H)"
-                id="memory_edit_input" autocomplete="new-password">
-            <div class="memory-hint">Tip: click any memory cell to edit.</div>
-        </div>
-        <div class="memory-container" id="memory-container">
-            {% include "render_memory.html" %}
-        </div>
-    </div>
+    <section class="state" aria-labelledby="h-reg">
+      <h2 id="h-reg">Registers</h2>
+      <div class="registers" id="registers"></div>
+      <div class="flags" id="flags" role="group" aria-label="Flags"></div>
+    </section>
 
-    <!-- Right Column: State & Opcodes -->
-    <div class="layout-col layout-col-state">
-        <div class="panel-header">Registers & State</div>
-        <div class="registers-flags" id="registers-flags">
-            {% include "render_registers_flags.html" %}
-        </div>
-        <div class="supported-opcodes-container table-container" style="padding: 10px; margin-top: auto;">
-            <div style="font-size: 0.9rem; font-weight: 600; color: rgba(255, 255, 255, 0.9); margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.05);">Supported Opcodes ({{ device_name }})</div>
-            <div style="display: flex; flex-wrap: wrap; gap: 4px; overflow-y: auto; max-height: 150px;">
-                {% for op in supported_opcodes %}
-                <span style="font-size: 11px; background: rgba(255,255,255,0.08); padding: 3px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.05);">{{ op }}</span>
-                {% endfor %}
-            </div>
-        </div>
-    </div>
-</div>
+    <section class="tabbed">
+      <div class="tabs" role="tablist" aria-label="More">
+        <button type="button" role="tab" id="t-memory" aria-controls="p-memory" data-tab="memory">Memory</button>
+        <button type="button" role="tab" id="t-board" aria-controls="p-board" data-tab="board">Board</button>
+        <button type="button" role="tab" id="t-interrupts" aria-controls="p-interrupts" data-tab="interrupts">Interrupts</button>
+        <button type="button" role="tab" id="t-reference" aria-controls="p-reference" data-tab="reference">Instructions</button>
+        <button type="button" role="tab" id="t-ask" aria-controls="p-ask" data-tab="ask">Ask AI</button>
+      </div>
 
-<div id="mem-dialog-backdrop" aria-hidden="true"></div>
-<div id="mem-dialog" role="dialog" aria-modal="true" aria-labelledby="mem-dialog-title">
-    <div class="mem-dialog-header">
-        <div id="mem-dialog-title">Edit Memory</div>
-        <button id="mem-dialog-close" type="button" aria-label="Close memory editor">✕</button>
-    </div>
-    <div class="mem-dialog-body">
-        <div class="mem-address-label">Address</div>
-        <div id="mem-address" class="mem-address-value">--</div>
-        <label for="mem-value" class="mem-value-label">Value (hex)</label>
-        <input id="mem-value" type="text" placeholder="05H" autocomplete="off" />
-        <div class="mem-dialog-actions">
-            <button id="mem-write-btn" type="button">Write</button>
-            <button id="mem-dialog-cancel" type="button">Cancel</button>
+      <div role="tabpanel" id="p-memory" aria-labelledby="t-memory">
+        <div class="row">
+          <select id="space" aria-label="Which memory"></select>
+          <form id="goto" class="row"><label for="goto-addr">Address</label><input id="goto-addr" class="hex" size="6" autocomplete="off" spellcheck="false" placeholder="2050"><button class="button">Go</button></form>
+          <button type="button" class="quiet push" popovertarget="fill">Fill {{ icon('down') }}</button>
         </div>
-    </div>
-</div>
-{% endblock %}
+        <form popover id="fill" class="menu form">
+          <label>From <input name="from" class="hex" size="5" required autocomplete="off"></label>
+          <label>To <input name="to" class="hex" size="5" required autocomplete="off"></label>
+          <label>Value <input name="value" class="hex" size="7" placeholder="random" autocomplete="off"></label>
+          <button class="button primary">Fill</button>
+          <button type="button" class="button" id="clear-memory">Clear my changes</button>
+          <p class="form-error" role="alert"></p>
+        </form>
+        <div class="mem-head" id="mem-head" aria-hidden="true"></div>
+        <div class="memory" id="memory" tabindex="0" role="group" aria-label="Memory contents"><div class="mem-size"><div id="mem-rows"></div></div></div>
+        <p class="hint">Pick a cell and type. Enter moves to the next one</p>
+      </div>
+
+      <div role="tabpanel" id="p-board" aria-labelledby="t-board" hidden></div>
+      <div role="tabpanel" id="p-interrupts" aria-labelledby="t-interrupts" hidden></div>
+
+      <div role="tabpanel" id="p-reference" aria-labelledby="t-reference" hidden>
+        <input type="search" id="find-op" placeholder="Search, for example jump or MOV" aria-label="Search instructions">
+        <dl id="ops"></dl>
+      </div>
+
+      <div role="tabpanel" id="p-ask" aria-labelledby="t-ask" hidden>
+        <div class="row">
+          <button type="button" class="button" data-ask="Explain what my program does, step by step.">Explain my program</button>
+          <button type="button" class="button" data-ask="My program doesn't do what I expect. Look for mistakes and give me a hint.">Find my mistake</button>
+        </div>
+        <div id="answers" class="answers" aria-live="polite"></div>
+        <form id="ask" class="row"><input id="question" maxlength="1000" autocomplete="off" aria-label="Your question" placeholder="Ask about your program"><button class="button primary">Ask</button></form>
+        <p class="hint">Your program and question are sent to Groq to get an answer. AI makes mistakes, so check it by stepping through</p>
+        <details id="key-box"><summary>Use your own Groq key</summary>
+          <label>Key <input id="key" type="password" autocomplete="off" spellcheck="false"></label>
+          <p class="hint">Kept only until you close this tab. Free keys come from <a href="https://console.groq.com" rel="noopener">console.groq.com</a></p>
+        </details>
+      </div>
+    </section>
+  </section>
+</main>
+
+<footer>
+  <span>Made by <a href="https://shaws.systems">Rohit K. Shaw</a>, started from <a href="https://github.com/devanshshukla99/8051-Simulator">devanshshukla99/8051-Simulator</a></span>
+  <span><a href="https://github.com/shawrhit/SimLab">Source</a><a href="https://github.com/shawrhit/SimLab/issues">Contact</a></span>
+</footer>
+<div class="keys" id="keys" role="toolbar" aria-label="Typing shortcuts"></div>
+<nav class="views" aria-label="View">
+  <button type="button" data-view="program">{{ icon('code') }}Program</button>
+  <button type="button" data-view="chip">{{ icon('chip') }}Chip</button>
+  <button type="button" data-view="tools">{{ icon('tools') }}Tools</button>
+</nav>
+<div popover id="about" class="menu about"></div>
+<div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

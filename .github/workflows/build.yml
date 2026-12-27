@@ -2,95 +2,25 @@ name: Build
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   pull_request:
-    branches: [ main ]
-  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
-  build:
-    runs-on: ${{ matrix.os }}
-    strategy:
-      matrix:
-        include:
-          - os: ubuntu-latest
-            python-version: 3.8
-            toxenv: py38
-    steps:
-      - uses: actions/checkout@v2
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v2
-        with:
-          python-version: ${{ matrix.python-version }}
-      - name: Set up tox
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install tox
-      - name: Running tox
-        run: |
-          tox -e ${{ matrix.toxenv }}
-
-  codestyle:
+  test:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        python-version: [3.8]
     steps:
-      - uses: actions/checkout@v2
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v2
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          python-version: ${{ matrix.python-version }}
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install tox
-      - name: codestyle
-        run: |
-          tox -e codestyle
-  CI:
-    runs-on: ${{ matrix.os }}
-    needs: build
-    strategy:
-      matrix:
-        include:
-          - os: ubuntu-latest
-            python-version: 3.7
-            toxenv: py37
-          - os: windows-latest
-            python-version: 3.7
-            toxenv: py37
-          - os: macos-latest
-            python-version: 3.7
-            toxenv: py37
-          - os: ubuntu-latest
-            python-version: 3.8
-            toxenv: py38
-          - os: windows-latest
-            python-version: 3.8
-            toxenv: py38
-          - os: macos-latest
-            python-version: 3.8
-            toxenv: py38
-          - os: ubuntu-latest
-            python-version: 3.9
-            toxenv: py39
-          - os: windows-latest
-            python-version: 3.9
-            toxenv: py39
-          - os: macos-latest
-            python-version: 3.9
-            toxenv: py39
-    steps:
-      - uses: actions/checkout@v2
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v2
+          node-version: 22
+      - name: The scripts parse
+        run: for f in api/static/*.js api/static/sim/*.js; do node --check "$f"; done
+      - uses: actions/setup-python@v5
         with:
-          python-version: ${{ matrix.python-version }}
-      - name: Set up tox
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install tox
-      - name: Running tox
-        run: |
-          tox -e ${{ matrix.toxenv }}
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: The page loads
+        run: python -c "from api.index import app; assert app.test_client().get('/?device=8085').status_code == 200"
