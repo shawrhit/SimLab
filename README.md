@@ -44,7 +44,3 @@ Found a flag that's wrong? [Open an issue](https://github.com/shawrhit/SimLab/is
 ## Thanks
 
 It started as a fork of [devanshshukla99/8051-Simulator](https://github.com/devanshshukla99/8051-Simulator). The engine and page have been rewritten since, but that's where it began. MIT licensed.
-
-<img src="https://raw.githubusercontent.com/shawrhit/shawrhit/main/koi/koi.gif" width="100%" alt="A pixel-art koi, redrawn every night from my GitHub activity">
-
-*That's my [git-koi](https://github.com/yalongwastaken/git-koi). It grows when I commit.*
