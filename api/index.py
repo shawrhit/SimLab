@@ -15,7 +15,7 @@ app.config["MAX_CONTENT_LENGTH"] = 64 * 1024
 
 DEVICES = ("8051", "8085")
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
-GROQ_MODEL = "llama-3.1-8b-instant"
+GROQ_MODEL = "openai/gpt-oss-20b"
 
 MAX_QUESTION = 1000
 MAX_CODE = 8000
@@ -109,7 +109,10 @@ def ai_help():
             },
             {"role": "user", "content": f"{context}\n\nMy question: {question}"},
         ],
-        "max_tokens": 600,
+        # This model thinks before it answers, and that counts towards the limit.
+        "max_completion_tokens": 1500,
+        "reasoning_effort": "low",
+        "include_reasoning": False,
         "temperature": 0.3,
     }
     try:
